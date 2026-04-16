@@ -62,14 +62,20 @@ function ResetPasswordForm() {
   const [errorMessage, setErrorMessage] = useState('');
 
   useEffect(() => {
-    const urlToken = searchParams.get('token');
+    const urlToken = searchParams.get('token')?.trim() || '';
+    const storedToken = (typeof window !== 'undefined' ? sessionStorage.getItem('reset_token') : '') || '';
+    const activeToken = urlToken || storedToken;
 
-    if (urlToken) {
-      setToken(urlToken);
-      setStatus('idle');
-      window.history.replaceState(null, '', '/reset-password');
-    } else {
+    if (!activeToken) {
       setStatus('invalid_link');
+      return;
+    }
+
+    setToken(activeToken);
+    setStatus('idle');
+
+    if (typeof window !== 'undefined') {
+      sessionStorage.setItem('reset_token', activeToken);
     }
   }, [searchParams]);
 
@@ -101,6 +107,9 @@ function ResetPasswordForm() {
 
     try {
       await resetPasswordApi(token, password, confirmPassword);
+      if (typeof window !== 'undefined') {
+        sessionStorage.removeItem('reset_token');
+      }
       setStatus('success');
     } catch (error: unknown) {
       const errorText = error instanceof Error ? error.message : 'Unexpected error occurred.';
